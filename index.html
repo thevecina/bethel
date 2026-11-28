@@ -459,6 +459,28 @@
   </form>
 </dialog>
 
+<!-- HOJA: LO QUE TE LLEGÓ EN LA QUINCENA -->
+<dialog class="hoja" id="dlg-recibido" aria-labelledby="dlg-recibido-titulo">
+  <form class="hoja-form" id="form-recibido" novalidate>
+    <div class="hoja-cabeza">
+      <button type="button" class="hoja-boton" data-accion="cerrar-dialogo">Cancelar</button>
+      <h2 class="hoja-titulo" id="dlg-recibido-titulo">¿Cuánto te llegó?</h2>
+      <button type="submit" class="hoja-boton hoja-boton-fuerte" id="recibido-guardar">Guardar</button>
+    </div>
+    <div class="hoja-cuerpo">
+      <p class="nota-hoja nota-centrada" id="recibido-periodo"></p>
+      <div class="monto-grande">
+        <label class="sr-only" for="recibido-monto">¿Cuánto te llegó?</label>
+        <span aria-hidden="true">$</span>
+        <input type="text" id="recibido-monto" inputmode="numeric" autocomplete="off" placeholder="0" data-monto data-autoancho>
+      </div>
+      <p class="ayuda" id="recibido-ayuda"></p>
+      <p class="error" id="recibido-error" role="alert" hidden></p>
+      <button type="button" class="btn btn-sutil" data-accion="recibido-plan" id="recibido-plan" hidden>Volver a lo de mi plan</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- HOJA: DEUDA -->
 <dialog class="hoja" id="dlg-deuda" aria-labelledby="dlg-deuda-titulo">
   <form class="hoja-form" id="form-deuda" novalidate>

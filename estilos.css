@@ -2509,6 +2509,22 @@ select:focus-visible {
 
 /* ---------- Celular ---------- */
 
+/* ---------- Lo que te llegó en la quincena ---------- */
+
+.cuenta-cambiar {
+  display: inline;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--verde-fuerte);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 /* ---------- Cuenta ---------- */
 
 .fila-cuenta {

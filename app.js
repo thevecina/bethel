@@ -287,6 +287,7 @@
       historial: [],
       deudas: [],
       topes: [],
+      recibido: {}, // "AAAA-MM-Q" → lo que de verdad te llegó esa quincena
     };
   }
 
@@ -380,6 +381,13 @@
     d.topes = lista(crudo.topes)
       .filter((x) => CAT[x.categoria])
       .map((x) => ({ id: idUnico(x.id), categoria: x.categoria, monto: limpiarMonto(x.monto) }));
+
+    d.recibido = {};
+    if (crudo.recibido && typeof crudo.recibido === 'object' && !Array.isArray(crudo.recibido)) {
+      for (const [k, v] of Object.entries(crudo.recibido)) {
+        if (/^\d{4}-\d{2}-[12]$/.test(k) && Number.isFinite(Number(v)) && Number(v) >= 0) d.recibido[k] = limpiarMonto(v);
+      }
+    }
 
     d.historial = lista(crudo.historial)
       .filter((h) => typeof h.desde === 'string' && /^\d{4}-\d{2}$/.test(h.desde))
@@ -648,7 +656,19 @@
     const rango = rangoDe(p);
     const parte = quincenasDe(p).length / 2;
     const plan = planDelMes(p.a, p.m);
-    const ingresoPlan = Math.round(plan.ingreso * parte);
+    const ingresoDelPlan = Math.round(plan.ingreso * parte);
+    let ingresoPlan = 0;
+    let ingresoAjustado = false;
+    for (const q of quincenasDe(p)) {
+      const real = datos.recibido[claveQuincena(p.a, p.m, q)];
+      if (typeof real === 'number') {
+        ingresoPlan += real;
+        ingresoAjustado = true;
+      } else {
+        ingresoPlan += plan.ingreso / 2;
+      }
+    }
+    ingresoPlan = Math.round(ingresoPlan);
     const ahorroPlan = Math.round(plan.ahorro * parte);
     const traspaso = p.tipo === 'q' ? (p.q === 1 ? apartadoParaQ1() : -apartadoParaQ1()) : 0;
 
@@ -691,7 +711,7 @@
 
     return {
       p, rango, momento, movs, ocs,
-      ingresoPlan, traspaso, extras, abonos, retiros, ahorroPlan, ahorro,
+      ingresoPlan, ingresoDelPlan, ingresoAjustado, traspaso, extras, abonos, retiros, ahorroPlan, ahorro,
       fijos, fijosPagados, fijosPendientes, variable, libre, quedan,
       porDia, diasRestantes, diasPasados, porCategoria,
     };
@@ -1562,12 +1582,16 @@
 
     const entra = c.ingresoPlan + c.extras + c.retiros;
     let detalleEntra = c.p.tipo === 'm' ? 'Tu plata del mes' : 'Tu plata de esta quincena';
+    if (c.ingresoAjustado) detalleEntra = `Lo que te llegó (el plan decía ${plata(c.ingresoDelPlan)})`;
     const adicionales = [];
     if (c.extras) adicionales.push(`${plata(c.extras)} de ingresos extra`);
     if (c.retiros) adicionales.push(`${plata(c.retiros)} que sacaste de tus metas`);
     if (adicionales.length) detalleEntra = `Incluye ${listaBonita(adicionales)}`;
 
     const filas = [fila('', 'Te entra', detalleEntra, entra)];
+    if (c.p.tipo === 'q') {
+      filas[0] = filas[0].replace('</small>', ` · <button type="button" class="cuenta-cambiar" data-accion="ajustar-recibido">${c.ingresoAjustado ? 'Cambiar' : '¿Te llegó diferente?'}</button></small>`);
+    }
     if (c.traspaso >= 1000) {
       filas.push(fila('+', 'Lo que apartaste antes', 'De la quincena pasada, para los pagos grandes', c.traspaso));
     } else if (c.traspaso <= -1000) {
@@ -2736,6 +2760,34 @@
     $('#abono-monto').focus();
   }
 
+  function abrirRecibido() {
+    const p = ui.periodo;
+    if (!p || p.tipo !== 'q') return;
+    const clave = claveQuincena(p.a, p.m, p.q);
+    const delPlan = Math.round(planDelMes(p.a, p.m).ingreso / 2);
+    const real = datos.recibido[clave];
+    $('#recibido-periodo').textContent = `${p.q === 1 ? '1ª' : '2ª'} quincena de ${MESES[p.m - 1]}`;
+    $('#recibido-monto').value = typeof real === 'number' ? miles(real) : '';
+    $('#recibido-ayuda').textContent = `Tu plan dice ${plata(delPlan)}. Escribe lo que de verdad te llegó (con horas extra, descuentos, etc.). Solo cambia esta quincena.`;
+    $('#recibido-plan').hidden = typeof real !== 'number';
+    $('#form-recibido').dataset.clave = clave;
+    ocultarError('recibido');
+    $('#dlg-recibido').showModal();
+    ajustarAncho($('#recibido-monto'));
+    $('#recibido-monto').focus();
+  }
+
+  function guardarRecibido(e) {
+    e.preventDefault();
+    const texto = $('#recibido-monto').value.trim();
+    if (!texto) return mostrarError('recibido', 'Escribe cuánto te llegó. Si no te llegó nada, escribe 0.', $('#recibido-monto'));
+    datos.recibido[$('#form-recibido').dataset.clave] = leerMonto(texto);
+    $('#dlg-recibido').close();
+    guardar();
+    renderVista();
+    notificar('Listo: esta quincena usa lo que te llegó');
+  }
+
   function guardarAbono(e) {
     e.preventDefault();
     const { meta, mov, modo } = abonoEstado;
@@ -3049,6 +3101,14 @@
       if (datos.metas.length === 1) abrirAbono({ meta: datos.metas[0] });
       else irA('metas');
     },
+    'ajustar-recibido': () => abrirRecibido(),
+    'recibido-plan': () => {
+      delete datos.recibido[$('#form-recibido').dataset.clave];
+      $('#dlg-recibido').close();
+      guardar();
+      renderVista();
+      notificar('Esta quincena vuelve a usar lo de tu plan');
+    },
     empezar: () => {
       if (nube && almacen === almacenLocal) abrirCuenta('crear', true);
       else empezarDeCero();
@@ -3267,6 +3327,7 @@
     $('#form-deuda').addEventListener('submit', guardarDeuda);
     $('#form-item').addEventListener('submit', guardarEditor);
     $('#form-cuenta').addEventListener('submit', enviarCuenta);
+    $('#form-recibido').addEventListener('submit', guardarRecibido);
 
     // Tocar fuera de una hoja la cierra (las alertas de confirmar no).
     for (const d of $$('dialog.hoja')) {
