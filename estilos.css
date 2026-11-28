@@ -2509,6 +2509,114 @@ select:focus-visible {
 
 /* ---------- Celular ---------- */
 
+/* ---------- Anotar rápido ---------- */
+
+.rapidos {
+  display: grid;
+  gap: 8px;
+}
+
+.rapidos-titulo {
+  margin: 0;
+  color: var(--texto);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rapidos-titulo span {
+  color: var(--texto-2);
+  font-weight: 400;
+}
+
+.chip-rapido b {
+  margin-left: 4px;
+  font-weight: 700;
+}
+
+/* ---------- Primeros pasos ---------- */
+
+.guia-lista {
+  display: grid;
+  gap: 2px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guia-lista li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+}
+
+.guia-marca {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--gris-barra);
+  color: var(--blanco);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.guia-lista .hecho .guia-marca {
+  background: var(--verde);
+  box-shadow: none;
+}
+
+.guia-lista .hecho .guia-texto {
+  color: var(--texto-2);
+  text-decoration: line-through;
+}
+
+.guia-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.guia-ir {
+  flex: none;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--verde-suave);
+  color: var(--verde-fuerte);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* ---------- ¿Qué significa? (La cuenta) ---------- */
+
+.cuenta-ayuda {
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.cuenta-ayuda summary {
+  color: var(--verde-fuerte);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cuenta-ayuda ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--texto-2);
+}
+
+.cuenta-ayuda strong {
+  color: var(--texto);
+}
+
 /* ---------- Lo que te llegó en la quincena ---------- */
 
 .cuenta-cambiar {

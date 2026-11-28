@@ -47,6 +47,7 @@
     quincenal: { nombre: 'Quincenal', porMes: 2 },
     mensual: { nombre: 'Mensual', porMes: 1 },
     semanal: { nombre: 'Semanal', porMes: 52 / 12 },
+    prima: { nombre: 'Prima', porMes: 0 }, // llega en la 2ª quincena de junio y de diciembre
   };
   const FREC_FIJO = {
     mensual: { nombre: 'Mensual' },
@@ -74,6 +75,9 @@
     'Fondo de emergencia',
     'Regalos de diciembre',
     'SOAT',
+    'Impuesto del carro o moto',
+    'Matrícula',
+    'Predial',
     'Vacaciones',
     'Estudio',
     'Salir de deudas',
@@ -669,6 +673,10 @@
       }
     }
     ingresoPlan = Math.round(ingresoPlan);
+    // La prima llega en la 2ª quincena de junio y de diciembre.
+    const prima = (p.m === 6 || p.m === 12) && quincenasDe(p).includes(2)
+      ? datos.ingresos.filter((i) => i.frecuencia === 'prima').reduce((s, i) => s + i.monto, 0)
+      : 0;
     const ahorroPlan = Math.round(plan.ahorro * parte);
     const traspaso = p.tipo === 'q' ? (p.q === 1 ? apartadoParaQ1() : -apartadoParaQ1()) : 0;
 
@@ -694,7 +702,7 @@
     const fijosPendientes = ocs.filter((o) => !o.pago).reduce((s, o) => s + o.monto, 0);
     const fijos = fijosPagados + fijosPendientes;
     const ahorro = Math.max(ahorroPlan, abonos);
-    const libre = ingresoPlan + traspaso + extras + retiros - fijos - ahorro;
+    const libre = ingresoPlan + prima + traspaso + extras + retiros - fijos - ahorro;
     const quedan = libre - variable;
     const momento = momentoDe(rango, hoy);
     let diasRestantes = 0;
@@ -711,7 +719,7 @@
 
     return {
       p, rango, momento, movs, ocs,
-      ingresoPlan, ingresoDelPlan, ingresoAjustado, traspaso, extras, abonos, retiros, ahorroPlan, ahorro,
+      ingresoPlan, ingresoDelPlan, ingresoAjustado, prima, traspaso, extras, abonos, retiros, ahorroPlan, ahorro,
       fijos, fijosPagados, fijosPendientes, variable, libre, quedan,
       porDia, diasRestantes, diasPasados, porCategoria,
     };
@@ -720,6 +728,9 @@
   function calcularAlertas(c, hoy) {
     const lista = [];
     const unidad = c.p.tipo === 'm' ? 'este mes' : 'esta quincena';
+    if (c.prima && c.momento !== 'pasado') {
+      lista.push({ nivel: 'bien', texto: `${c.p.tipo === 'm' ? 'Este mes' : 'Esta quincena'} te llega la prima (<strong>${plata(c.prima)}</strong>). Antes de gastarla, abona una parte a tus metas o a tus deudas.` });
+    }
 
     const vencidos = c.ocs.filter((o) => o.estado === 'vencido');
     if (vencidos.length === 1) {
@@ -1580,10 +1591,11 @@
     const fila = (op, label, detalle, valor, clase = '') =>
       `<li class="${clase}"><span class="cuenta-op" aria-hidden="true">${op}</span><span class="cuenta-label">${label}${detalle ? `<small>${detalle}</small>` : ''}</span><span class="cuenta-valor${valor < 0 ? ' neg' : ''}">${plata(valor)}</span></li>`;
 
-    const entra = c.ingresoPlan + c.extras + c.retiros;
+    const entra = c.ingresoPlan + c.prima + c.extras + c.retiros;
     let detalleEntra = c.p.tipo === 'm' ? 'Tu plata del mes' : 'Tu plata de esta quincena';
     if (c.ingresoAjustado) detalleEntra = `Lo que te llegó (el plan decía ${plata(c.ingresoDelPlan)})`;
     const adicionales = [];
+    if (c.prima) adicionales.push(`${plata(c.prima)} de prima`);
     if (c.extras) adicionales.push(`${plata(c.extras)} de ingresos extra`);
     if (c.retiros) adicionales.push(`${plata(c.retiros)} que sacaste de tus metas`);
     if (adicionales.length) detalleEntra = `Incluye ${listaBonita(adicionales)}`;
@@ -1593,9 +1605,9 @@
       filas[0] = filas[0].replace('</small>', ` · <button type="button" class="cuenta-cambiar" data-accion="ajustar-recibido">${c.ingresoAjustado ? 'Cambiar' : '¿Te llegó diferente?'}</button></small>`);
     }
     if (c.traspaso >= 1000) {
-      filas.push(fila('+', 'Lo que apartaste antes', 'De la quincena pasada, para los pagos grandes', c.traspaso));
+      filas.push(fila('+', 'Guardado de la otra quincena', 'Para los pagos grandes que caen en esta', c.traspaso));
     } else if (c.traspaso <= -1000) {
-      filas.push(fila('−', 'Apartar para la próxima', 'Guárdalo para los pagos de la otra quincena', -c.traspaso));
+      filas.push(fila('−', 'Guardar para la otra quincena', 'Allá caen pagos más grandes; con esto alcanza', -c.traspaso));
     }
     const pagados = c.ocs.filter((o) => o.pago).length;
     filas.push(fila('−', 'Pagos fijos', c.ocs.length ? `${pagados} de ${c.ocs.length} pagados` : 'Ninguno en este periodo', c.fijos));
@@ -1609,6 +1621,16 @@
     return `<section class="tarjeta r-cuenta" aria-labelledby="t-cuenta">
       <div class="tarjeta-cabeza"><h2 class="tarjeta-titulo" id="t-cuenta">La cuenta</h2><span class="tarjeta-extra">${c.p.tipo === 'm' ? 'Del mes' : 'De la quincena'}</span></div>
       <ul class="cuenta">${filas.join('')}</ul>
+      <details class="cuenta-ayuda">
+        <summary>¿Qué significa cada línea?</summary>
+        <ul>
+          <li><strong>Te entra:</strong> la plata que recibes ${c.p.tipo === 'm' ? 'en el mes' : 'en esta quincena'}. Si te llegó otro valor, toca «¿Te llegó diferente?».</li>
+          <li><strong>Guardar o guardado de la otra quincena:</strong> si los pagos grandes (como el arriendo) caen casi todos en una quincena, pasamos plata de una a otra para que las dos alcancen igual.</li>
+          <li><strong>Pagos fijos:</strong> lo que pagas sí o sí (arriendo, servicios, cuotas). Ya está descontado aunque no lo hayas pagado.</li>
+          <li><strong>Ahorro:</strong> lo que decidiste guardar en Mi plan. Sepáralo apenas te paguen.</li>
+          <li><strong>Para el día a día:</strong> lo que queda para comida, transporte y lo demás. Es lo único que debes cuidar.</li>
+        </ul>
+      </details>
     </section>`;
   }
 
@@ -1735,6 +1757,33 @@
     </section>`;
   }
 
+  const CLAVE_GUIA = 'agente-de-dinero:guia-oculta';
+
+  function guiaOculta() {
+    try {
+      return localStorage.getItem(CLAVE_GUIA) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Tres pasos para empezar; desaparece cuando están hechos o cuando la ocultas.
+  function htmlPrimerosPasos() {
+    if (datos.ejemplo || guiaOculta()) return '';
+    const pasos = [
+      { hecho: datos.ingresos.some((i) => i.monto > 0), texto: 'Escribe cuánto ganas', ir: '<a class="guia-ir" href="#plan">Ir</a>' },
+      { hecho: datos.fijos.length > 0, texto: 'Agrega lo que pagas sí o sí (arriendo, servicios, cuotas)', ir: '<a class="guia-ir" href="#plan">Ir</a>' },
+      { hecho: datos.movimientos.some((m) => m.tipo === 'gasto' && !m.fijoId), texto: 'Anota tu primer gasto', ir: '<button type="button" class="guia-ir" data-accion="anotar">Anotar</button>' },
+    ];
+    const hechos = pasos.filter((x) => x.hecho).length;
+    if (hechos === pasos.length) return '';
+    return `<section class="tarjeta r-guia" aria-labelledby="t-guia">
+      <div class="tarjeta-cabeza"><h2 class="tarjeta-titulo" id="t-guia">Primeros pasos</h2><span class="tarjeta-extra">${hechos} de ${pasos.length}</span></div>
+      <ul class="guia-lista">${pasos.map((x) => `<li class="${x.hecho ? 'hecho' : ''}"><span class="guia-marca" aria-hidden="true">${x.hecho ? '✓' : ''}</span><span class="guia-texto">${x.texto}${x.hecho ? '<span class="sr-only"> (hecho)</span>' : ''}</span>${x.hecho ? '' : x.ir}</li>`).join('')}</ul>
+      <button type="button" class="enlace" data-accion="ocultar-guia">Ocultar</button>
+    </section>`;
+  }
+
   function renderResumen() {
     const hoy = hoyISO();
     const c = calcularPeriodo(ui.periodo, hoy);
@@ -1742,6 +1791,7 @@
     $('#resumen-cuerpo').innerHTML = `
       <div class="resumen-grid">
         <div class="resumen-col">
+          ${htmlPrimerosPasos()}
           ${sinIngresos ? htmlHeroSinPlan() : htmlHero(c)}
           ${sinIngresos ? '' : htmlAlertas(c, hoy)}
           ${htmlCategorias(c)}
@@ -1822,6 +1872,7 @@
   function notaIngreso(i) {
     if (!i.monto) return 'Escribe lo que recibes cada vez que te pagan.';
     if (i.frecuencia === 'mensual') return '';
+    if (i.frecuencia === 'prima') return 'Te llega en la 2ª quincena de junio y en la de diciembre. No cuenta en las demás quincenas.';
     const mes = i.monto * FREC_INGRESO[i.frecuencia].porMes;
     return i.frecuencia === 'semanal' ? `Son unos ${plata(mes)} al mes (52 semanas entre 12 meses).` : `Son ${plata(mes)} al mes.`;
   }
@@ -1855,7 +1906,7 @@
       color = '#3f8a5f';
       emoji = '💼';
       titulo = x.nombre || 'Ingreso sin nombre';
-      sub = x.monto && x.frecuencia !== 'mensual' ? `${frec.nombre} · ${plata(Math.round(x.monto * frec.porMes))} al mes` : frec.nombre;
+      sub = x.frecuencia === 'prima' ? 'Prima · junio y diciembre' : x.monto && x.frecuencia !== 'mensual' ? `${frec.nombre} · ${plata(Math.round(x.monto * frec.porMes))} al mes` : frec.nombre;
     } else if (tipo === 'fijo') {
       const cat = CAT[x.categoria] || CAT.otros;
       color = cat.color;
@@ -2227,15 +2278,28 @@
         );
       });
     }
+    const fechaHoy = hoy.replace(/-/g, '');
+    lineas.push(
+      'BEGIN:VEVENT',
+      'UID:anotar-gastos@agente-de-dinero',
+      `DTSTAMP:${sello}`,
+      `DTSTART:${fechaHoy}T200000`,
+      `DTEND:${fechaHoy}T200500`,
+      'RRULE:FREQ=DAILY',
+      `SUMMARY:${escICS('¿Anotaste tus gastos de hoy?')}`,
+      `DESCRIPTION:${escICS('Abre Agente de Dinero y anota lo que gastaste hoy. Toma un minuto.')}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escICS('¿Anotaste tus gastos de hoy?')}`,
+      'TRIGGER:PT0M',
+      'END:VALARM',
+      'END:VEVENT'
+    );
     lineas.push('END:VCALENDAR');
     return lineas.join('\r\n');
   }
 
   async function descargarCalendario() {
-    if (!datos.fijos.some((f) => f.monto > 0)) {
-      notificar('Primero agrega tus pagos fijos en el paso 2.');
-      return;
-    }
     let ok = false;
     try {
       ok = await descargarConEnlace('agente-de-dinero-pagos.ics', crearCalendario());
@@ -2576,6 +2640,7 @@
 
   function actualizarTipoMov() {
     const tipo = movEstado.tipo;
+    renderRapidos();
     for (const b of $$('[data-accion="mov-tipo"]')) b.setAttribute('aria-checked', String(b.dataset.tipo === tipo));
     $('#mov-categorias').hidden = tipo !== 'gasto';
     $('#mov-nota').placeholder = tipo === 'gasto' ? 'Ej: almuerzo' : 'Ej: trabajo extra';
@@ -2588,7 +2653,7 @@
       occ = mov.occ;
     }
     if (mov && mov.deudaId) deuda = datos.deudas.find((x) => x.id === mov.deudaId) || null;
-    movEstado = { mov, fijo, occ, deuda, tipo: mov ? mov.tipo : 'gasto' };
+    movEstado = { mov, fijo, occ, deuda, tipo: mov ? mov.tipo : 'gasto', rapidos: mov || occ || deuda ? [] : gastosRapidos() };
     const esPago = Boolean(occ);
 
     let titulo = 'Anotar gasto';
@@ -2625,6 +2690,51 @@
     $('#dlg-mov').showModal();
     if (esPago && !mov) $('#mov-guardar').focus();
     else $('#mov-monto').focus();
+  }
+
+  function gastosRapidos() {
+    const desde = aISO(new Date(Date.now() - 90 * 864e5));
+    const grupos = new Map();
+    for (const m of datos.movimientos) {
+      if (m.tipo !== 'gasto' || m.fijoId || m.deudaId || m.fecha < desde || !CAT[m.categoria]) continue;
+      const llave = `${m.categoria}|${m.monto}|${(m.nota || '').trim().toLowerCase()}`;
+      const g = grupos.get(llave) || { categoria: m.categoria, monto: m.monto, nota: (m.nota || '').trim(), veces: 0, ultima: '' };
+      g.veces++;
+      if (m.fecha >= g.ultima) { g.ultima = m.fecha; g.nota = (m.nota || '').trim(); }
+      grupos.set(llave, g);
+    }
+    return [...grupos.values()]
+      .filter((g) => g.veces >= 2)
+      .sort((x, y) => y.veces - x.veces || y.ultima.localeCompare(x.ultima))
+      .slice(0, 6);
+  }
+
+  function renderRapidos() {
+    const lista = movEstado.rapidos || [];
+    const mostrar = lista.length > 0 && movEstado.tipo === 'gasto' && !movEstado.mov && !movEstado.occ && !movEstado.deuda;
+    $('#mov-rapidos').hidden = !mostrar;
+    $('#mov-rapidos-lista').innerHTML = mostrar ? lista.map((g, i) => {
+      const cat = CAT[g.categoria];
+      return `<button type="button" class="chip chip-rapido" data-accion="gasto-rapido" data-i="${i}">${cat.emoji} ${esc(g.nota || cat.nombre)}<b>${plata(g.monto)}</b></button>`;
+    }).join('') : '';
+  }
+
+  function anotarRapido(i) {
+    const g = (movEstado.rapidos || [])[i];
+    if (!g) return;
+    const nuevo = { id: nuevoId(), tipo: 'gasto', monto: g.monto, fecha: hoyISO(), categoria: g.categoria, nota: g.nota, ts: marca() };
+    datos.movimientos.push(nuevo);
+    $('#dlg-mov').close();
+    guardar();
+    renderVista();
+    notificar(`Anotado: ${g.nota || CAT[g.categoria].nombre} ${plata(g.monto)}`, {
+      texto: 'Deshacer',
+      fn: () => {
+        datos.movimientos = datos.movimientos.filter((m) => m !== nuevo);
+        guardar();
+        renderVista();
+      },
+    });
   }
 
   function guardarMovimiento(e) {
@@ -3102,6 +3212,16 @@
       else irA('metas');
     },
     'ajustar-recibido': () => abrirRecibido(),
+    'gasto-rapido': (el) => anotarRapido(Number(el.dataset.i)),
+    'ocultar-guia': () => {
+      try {
+        localStorage.setItem(CLAVE_GUIA, '1');
+      } catch (e) {
+        /* sin almacenamiento: se vuelve a mostrar la próxima vez */
+      }
+      const g = $('.r-guia');
+      if (g) g.remove();
+    },
     'recibido-plan': () => {
       delete datos.recibido[$('#form-recibido').dataset.clave];
       $('#dlg-recibido').close();
