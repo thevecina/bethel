@@ -2619,6 +2619,12 @@ select:focus-visible {
 
 /* ---------- Lo que te llegó en la quincena ---------- */
 
+.hero-recibido {
+  margin: 12px 0 0;
+  color: var(--texto-2);
+  font-size: 15px;
+}
+
 .cuenta-cambiar {
   display: inline;
   margin: 0;

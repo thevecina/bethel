@@ -1561,6 +1561,7 @@
         ${anillo(fraccion, estado, porciento, pie, '', `Te ${pie === 'sobró' ? 'sobró' : 'queda'} el ${porciento} de lo del día a día`)}
       </div>
       <p class="hero-sub">${sub}</p>
+      ${c.p.tipo === 'q' ? `<p class="hero-recibido">${c.ingresoAjustado ? `Esta quincena te llegó <strong>${plata(c.ingresoPlan)}</strong>. ` : '¿Esta quincena te llegó otro valor? '}<button type="button" class="cuenta-cambiar" data-accion="ajustar-recibido">${c.ingresoAjustado ? 'Cambiar' : 'Escribe cuánto te llegó'}</button></p>` : ''}
       ${pieHero}
     </section>`;
   }
